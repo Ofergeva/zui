@@ -1,0 +1,14 @@
+{
+  "name": "zui",
+  "version": "0.1.0",
+  "description": "A tiny Elm-style front-end framework for the ZZ language",
+  "type": "module",
+  "bin": { "zui": "bin/zui.mjs" },
+  "scripts": {
+    "dev:counter": "node bin/zui.mjs dev examples/counter",
+    "dev:todos": "node bin/zui.mjs dev examples/todos",
+    "build": "node bin/zui.mjs build examples/counter && node bin/zui.mjs build examples/todos",
+    "test": "node test/e2e.mjs"
+  },
+  "license": "MIT"
+}

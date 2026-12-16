@@ -1,0 +1,107 @@
+// Todos — inputs, forms, lists, filters, and messages that carry data
+<- { mount, div, h1, form, input, button, ul, li, span, p, nav, text, cls, clsIf, inputType, placeholder, value, checked, onInput, onSubmit, onClick } = "../../zui/zui"
+
+S Todo
+  s#title
+  b#done
+
+  Todo Z toggled() with(done = !done) ;
+;
+
+E Filter All Active Done ;
+
+E Msg
+  SetDraft(s)        // typing in the input
+  Add                // form submitted
+  Toggle(i)          // checkbox of the item at this index
+  Remove(i)          // delete the item at this index
+  ClearDone
+  Show(Filter)
+;
+
+S Model
+  s#draft
+  Todo[]#todos
+  Filter#filter
+;
+
+Model Z init()
+  Model("", [Todo("Learn ZZ", true), Todo("Build zui v1", false)], Filter.All)
+;
+
+Model Z update(Model#m Msg#msg)
+  ??(msg)
+    | Msg.SetDraft(text) => m.with(draft = text)
+    | Msg.Add => add(m)
+    | Msg.Toggle(idx) => m.with(todos = m.todos.with(idx, m.todos[idx].toggled()))
+    | Msg.Remove(idx) => m.with(todos = m.todos.without(idx))
+    | Msg.ClearDone => m.with(todos = open(m.todos))
+    | Msg.Show(f) => m.with(filter = f)
+  ;
+;
+
+Model Z add(Model#m)
+  ?(m.draft == "")
+    m
+  :
+    m.with(draft = "", todos = m.todos + [Todo(m.draft, false)])
+  ;
+;
+
+Todo[] Z open(Todo[]#todos)
+  Todo[]~out = []
+  @(t#todos)
+    ?(!t.done) out.push(t) ;
+  ;
+  out
+;
+
+b Z shows(Filter#f Todo#t)
+  ??(f)
+    | Filter.All => true
+    | Filter.Active => !t.done
+    | Filter.Done => t.done
+  ;
+;
+
+J Z item(Todo#t i#idx)
+  li([clsIf("done", t.done)], [
+    input([inputType("checkbox"), checked(t.done), onClick(Msg.Toggle(idx))]),
+    span([], [text(t.title)]),
+    button([onClick(Msg.Remove(idx))], [text("×")])
+  ])
+;
+
+J Z filterButton(Filter#f Filter#current s#label)
+  button([clsIf("active", f == current), onClick(Msg.Show(f))], [text(label)])
+;
+
+J Z view(Model#m)
+  J[]~items = []
+  i~idx = 0
+  @(t#m.todos)
+    ?(shows(m.filter, t)) items.push(item(t, idx)) ;
+    idx++
+  ;
+  i#remaining = open(m.todos).len()
+
+  div([cls("todos")], [
+    h1([], [text("Todos")]),
+    form([onSubmit(Msg.Add)], [
+      input([inputType("text"), placeholder("What needs doing?"), value(m.draft), onInput(Msg.SetDraft)])
+    ]),
+    nav([cls("filters")], [
+      filterButton(Filter.All, m.filter, "all"),
+      filterButton(Filter.Active, m.filter, "active"),
+      filterButton(Filter.Done, m.filter, "done")
+    ]),
+    ul([], items),
+    ?(items.len() == 0) p([cls("muted")], [text("Nothing to do.")]) : text("") ;,
+    p([cls("muted")], [
+      text(s"{remaining} left · "),
+      button([onClick(Msg.ClearDone)], [text("clear done")])
+    ])
+  ])
+;
+
+mount("#app", init, update, view)

@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { max-width: 32rem; margin: 4rem auto; padding: 0 1rem; }
+button { font: inherit; padding: .4rem .9rem; margin-right: .4rem; cursor: pointer; }
+input[type="text"] { font: inherit; padding: .4rem; width: 100%; box-sizing: border-box; }
+.value { font-size: 3rem; font-variant-numeric: tabular-nums; margin: .5rem 0 1rem; }
+.todos ul { list-style: none; padding: 0; }
+.todos li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; }
+.todos li.done span { text-decoration: line-through; opacity: .5; }
+.todos li span { flex: 1; }
+.muted { opacity: .6; }

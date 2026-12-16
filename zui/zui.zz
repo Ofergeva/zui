@@ -1,0 +1,267 @@
+// zui — a tiny front-end framework for ZZ
+//
+// Architecture (The Elm Architecture, adapted to ZZ):
+//
+//   init()             -> Model        initial state
+//   update(model, msg) -> Model        pure state transition
+//   view(model)        -> J            virtual DOM tree
+//
+// Event attributes carry a *message*: a variant of your own `Msg` enum.
+// Messages that need data from the event take a constructor instead:
+//
+//   onClick(Msg.Inc)                 a fixed message
+//   onClick(Msg.Remove(idx))         a fixed message carrying data
+//   onInput(Msg.SetDraft)            Msg.SetDraft(<input value>)
+//   onCheck(Msg.SetDone)             Msg.SetDone(<checkbox state>)
+//   onKeyDown(Msg.Key)               Msg.Key(<KeyboardEvent.key>)
+//
+// Usage:
+//   <- { mount, div, button, text, onClick } = "path/to/zui/zui"
+//   mount("#app", init, update, view)
+//
+// Virtual DOM nodes are J objects:
+//   element: { t: "div", a: [attrs], k: [children] }
+//   text:    { t: "#text", v: "hello" }
+// Attributes are J objects:
+//   { kind: "attr", name: "class", value: "btn" }     -> setAttribute
+//   { kind: "prop", name: "value", value: "abc" }     -> el.value = ...
+//   { kind: "on",   name: "click", msg: <Msg> }        -> dispatch msg
+//   { kind: "on",   name: "input", toMsg: <fn>, from: "value" }
+
+// ---------------------------------------------------------------------------
+// Nodes
+// ---------------------------------------------------------------------------
+
+->J Z el(s#tag J[]#attrs J[]#kids)
+  { t: tag, a: attrs, k: kids }
+;
+
+->J Z text(s#value)
+  { t: "#text", v: value }
+;
+
+// An empty placeholder, handy for conditional rendering
+->J Z none()
+  { t: "#text", v: "" }
+;
+
+->J Z div(J[]#attrs J[]#kids) el("div", attrs, kids) ;
+->J Z span(J[]#attrs J[]#kids) el("span", attrs, kids) ;
+->J Z p(J[]#attrs J[]#kids) el("p", attrs, kids) ;
+->J Z h1(J[]#attrs J[]#kids) el("h1", attrs, kids) ;
+->J Z h2(J[]#attrs J[]#kids) el("h2", attrs, kids) ;
+->J Z h3(J[]#attrs J[]#kids) el("h3", attrs, kids) ;
+->J Z button(J[]#attrs J[]#kids) el("button", attrs, kids) ;
+->J Z label(J[]#attrs J[]#kids) el("label", attrs, kids) ;
+->J Z form(J[]#attrs J[]#kids) el("form", attrs, kids) ;
+->J Z ul(J[]#attrs J[]#kids) el("ul", attrs, kids) ;
+->J Z ol(J[]#attrs J[]#kids) el("ol", attrs, kids) ;
+->J Z li(J[]#attrs J[]#kids) el("li", attrs, kids) ;
+->J Z a(J[]#attrs J[]#kids) el("a", attrs, kids) ;
+->J Z section(J[]#attrs J[]#kids) el("section", attrs, kids) ;
+->J Z header(J[]#attrs J[]#kids) el("header", attrs, kids) ;
+->J Z footer(J[]#attrs J[]#kids) el("footer", attrs, kids) ;
+->J Z nav(J[]#attrs J[]#kids) el("nav", attrs, kids) ;
+->J Z strong(J[]#attrs J[]#kids) el("strong", attrs, kids) ;
+->J Z em(J[]#attrs J[]#kids) el("em", attrs, kids) ;
+->J Z small(J[]#attrs J[]#kids) el("small", attrs, kids) ;
+->J Z pre(J[]#attrs J[]#kids) el("pre", attrs, kids) ;
+->J Z code(J[]#attrs J[]#kids) el("code", attrs, kids) ;
+->J Z textarea(J[]#attrs J[]#kids) el("textarea", attrs, kids) ;
+->J Z select(J[]#attrs J[]#kids) el("select", attrs, kids) ;
+->J Z option(J[]#attrs J[]#kids) el("option", attrs, kids) ;
+
+// Void elements: no children
+->J Z input(J[]#attrs) el("input", attrs, []) ;
+->J Z img(J[]#attrs) el("img", attrs, []) ;
+->J Z br() el("br", [], []) ;
+->J Z hr() el("hr", [], []) ;
+
+// ---------------------------------------------------------------------------
+// Attributes & properties
+// ---------------------------------------------------------------------------
+
+->J Z attr(s#name s#value)
+  { kind: "attr", name: name, value: value }
+;
+
+->J Z cls(s#value) attr("class", value) ;
+->J Z id(s#value) attr("id", value) ;
+->J Z href(s#value) attr("href", value) ;
+->J Z src(s#value) attr("src", value) ;
+->J Z placeholder(s#value) attr("placeholder", value) ;
+->J Z inputType(s#value) attr("type", value) ;
+->J Z style(s#value) attr("style", value) ;
+
+// Live DOM properties (kept in sync on every render — use for form state)
+->J Z value(s#value)
+  { kind: "prop", name: "value", value: value }
+;
+
+->J Z checked(b#on)
+  { kind: "prop", name: "checked", value: on }
+;
+
+->J Z disabled(b#on)
+  { kind: "prop", name: "disabled", value: on }
+;
+
+// Add the class only when the condition holds
+->J Z clsIf(s#value b#on)
+  s~v = ""
+  ?(on)
+    v = value
+  ;
+  attr("class", v)
+;
+
+// ---------------------------------------------------------------------------
+// Events. M is your Msg type. ($js because J values can't hold arbitrary types.)
+// ---------------------------------------------------------------------------
+
+// Dispatch `msg` when `event` fires
+-><M> J Z on(s#event M#msg)
+  $js{ return { kind: "on", name: event, msg }; }
+;
+
+// Dispatch toMsg(<read from the event>) when `event` fires.
+// from: "value" (target.value), "checked" (target.checked) or "key" (KeyboardEvent.key)
+-><M, V> J Z onWith(s#event s#from M Z(V)#toMsg)
+  $js{ return { kind: "on", name: event, toMsg, from }; }
+;
+
+-><M> J Z onClick(M#msg) on("click", msg) ;
+-><M> J Z onSubmit(M#msg) on("submit", msg) ;
+-><M> J Z onInput(M Z(s)#toMsg) onWith("input", "value", toMsg) ;
+-><M> J Z onChange(M Z(s)#toMsg) onWith("change", "value", toMsg) ;
+-><M> J Z onCheck(M Z(b)#toMsg) onWith("change", "checked", toMsg) ;
+-><M> J Z onKeyDown(M Z(s)#toMsg) onWith("keydown", "key", toMsg) ;
+
+// ---------------------------------------------------------------------------
+// mount(selector, init, update, view) — starts the app.
+// Messages are processed strictly one at a time, in order.
+// ---------------------------------------------------------------------------
+
+-><M, G> Z mount(s#selector M Z()#init M Z(M, G)#update J Z(M)#view)
+  $js{
+    const root = document.querySelector(selector);
+    if (!root) throw new Error("zui: mount target not found: " + selector);
+
+    let model = await init();
+    let vtree = undefined;
+    let queue = Promise.resolve();
+
+    const render = async () => {
+      const next = await view(model);
+      __zuiPatch(root, root.firstChild, vtree, next, dispatch);
+      vtree = next;
+    };
+
+    function dispatch(msg) {
+      queue = queue
+        .then(async () => {
+          model = await update(model, await msg);
+          await render();
+        })
+        .catch((err) => console.error("zui: update failed for message", msg, err));
+      return queue;
+    }
+
+    root.textContent = "";
+    await render();
+  }
+;
+
+// ---------------------------------------------------------------------------
+// Runtime (DOM). Plain JS: this is the only part ZZ can't express.
+// ---------------------------------------------------------------------------
+
+$js {
+function __zuiCreate(v, dispatch) {
+  if (v.t === "#text") return document.createTextNode(String(v.v));
+  const node = document.createElement(v.t);
+  __zuiSetAttrs(node, [], v.a, dispatch);
+  for (const kid of v.k) node.appendChild(__zuiCreate(kid, dispatch));
+  return node;
+}
+
+function __zuiIndex(attrs) {
+  const out = { attr: new Map(), prop: new Map(), on: new Map() };
+  for (const a of attrs) out[a.kind].set(a.name, a);
+  return out;
+}
+
+function __zuiSetAttrs(node, oldAttrs, newAttrs, dispatch) {
+  const prev = __zuiIndex(oldAttrs);
+  const next = __zuiIndex(newAttrs);
+
+  for (const [name] of prev.attr) if (!next.attr.has(name)) node.removeAttribute(name);
+  for (const [name, a] of next.attr) {
+    const old = prev.attr.get(name);
+    if (!old || old.value !== a.value) node.setAttribute(name, a.value);
+  }
+
+  for (const [name] of prev.prop) {
+    if (!next.prop.has(name)) node[name] = typeof node[name] === "boolean" ? false : "";
+  }
+  // Props are compared to the live DOM, not the previous vnode, so user
+  // typing never drifts from the model.
+  for (const [name, a] of next.prop) {
+    if (node[name] !== a.value) node[name] = a.value;
+  }
+
+  // One real listener per event type; it reads the current message from
+  // node.__zuiOn, so re-renders only swap the map.
+  node.__zuiOn = node.__zuiOn || {};
+  for (const [name] of prev.on) if (!next.on.has(name)) delete node.__zuiOn[name];
+  for (const [name, a] of next.on) {
+    if (!node.__zuiListening) node.__zuiListening = new Set();
+    if (!node.__zuiListening.has(name)) {
+      node.__zuiListening.add(name);
+      node.addEventListener(name, (domEvent) => {
+        const h = node.__zuiOn[name];
+        if (!h) return;
+        if (name === "submit") domEvent.preventDefault();
+        if (!h.toMsg) {
+          dispatch(h.msg);
+          return;
+        }
+        const t = domEvent.target || {};
+        const input =
+          h.from === "checked" ? t.checked === true
+          : h.from === "key" ? String(domEvent.key ?? "")
+          : t.value === undefined ? "" : String(t.value);
+        dispatch(h.toMsg(input));
+      });
+    }
+    node.__zuiOn[name] = a;
+  }
+}
+
+function __zuiPatch(parent, node, oldV, newV, dispatch) {
+  if (oldV === undefined) {
+    parent.appendChild(__zuiCreate(newV, dispatch));
+    return;
+  }
+  if (newV === undefined) {
+    parent.removeChild(node);
+    return;
+  }
+  if (oldV.t !== newV.t) {
+    parent.replaceChild(__zuiCreate(newV, dispatch), node);
+    return;
+  }
+  if (newV.t === "#text") {
+    if (oldV.v !== newV.v) node.nodeValue = String(newV.v);
+    return;
+  }
+  __zuiSetAttrs(node, oldV.a, newV.a, dispatch);
+  const oldK = oldV.k;
+  const newK = newV.k;
+  const common = Math.min(oldK.length, newK.length);
+  const domKids = Array.from(node.childNodes);
+  for (let i = 0; i < common; i++) __zuiPatch(node, domKids[i], oldK[i], newK[i], dispatch);
+  for (let i = common; i < newK.length; i++) __zuiPatch(node, undefined, undefined, newK[i], dispatch);
+  for (let i = oldK.length - 1; i >= newK.length; i--) __zuiPatch(node, domKids[i], oldK[i], undefined, dispatch);
+}
+}

@@ -1,0 +1,34 @@
+// Counter — the smallest zui app
+<- { mount, div, h1, button, p, text, cls, onClick } = "../../zui/zui"
+
+E Msg
+  Inc
+  Dec
+  Reset
+;
+
+S Model
+  i#count
+;
+
+Model Z init() Model(0) ;
+
+Model Z update(Model#m Msg#msg)
+  ??(msg)
+    | Msg.Inc   => m.with(count = m.count + 1)
+    | Msg.Dec   => m.with(count = m.count - 1)
+    | Msg.Reset => init()
+  ;
+;
+
+J Z view(Model#m)
+  div([cls("counter")], [
+    h1([], [text("Counter")]),
+    p([cls("value")], [text(s"{m.count}")]),
+    button([onClick(Msg.Dec)], [text("−")]),
+    button([onClick(Msg.Reset)], [text("reset")]),
+    button([onClick(Msg.Inc)], [text("+")])
+  ])
+;
+
+mount("#app", init, update, view)
